@@ -1,161 +1,124 @@
 # =============================================
-# display.py - Gestion de l'affichage
-# Barres de progression, messages, et interface utilisateur
+# display.py - Gestion de l'affichage pour ePaper 3.7" (Pico_ePaper_3_7.py)
 # =============================================
-
-from picographics import PicoGraphics, DISPLAY_PICO_DISPLAY, PEN_RGB565
-from machine import Pin, PWM
-from config import WIDTH, HEIGHT, BACKLIGHT_PIN
-from utils import (
-    COLORS, IAQ_COLORS, BAR_COLORS, SYMBOLS, TEXT_SCALES, LAYOUT,
-    rgb565, clamp, handle_error, get_metric_display_name, get_metric_unit, get_iaq_color, get_metric_color
-)
+from Pico_ePaper_3_7 import EPD_3in7
+from machine import Pin
+from config import WIDTH, HEIGHT, LAYOUT, COLORS, TEXT_SCALES
+from utils import handle_error
+import time
 
 class DisplayManager:
-    """Gère tout l'affichage sur l'écran Pico Display."""
+    """Gère l'affichage sur l'ePaper 3.7" avec Pico_ePaper_3_7.py."""
 
-    def __init__(self, backlight_pin=BACKLIGHT_PIN):
-        # Initialisation de l'écran
-        self.display = PicoGraphics(display=DISPLAY_PICO_DISPLAY, pen_type=PEN_RGB565)
+    def __init__(self):
+        # Initialisation avec EPD_3in7
+        self.display = EPD_3in7()
         self.WIDTH = WIDTH
         self.HEIGHT = HEIGHT
-
-        # Gestion du rétroéclairage
-        self.backlight = PWM(Pin(backlight_pin))
-        self.backlight.freq(1000)
-        self.set_backlight(100)  # 100% par défaut
-
-        # État de l'affichage
         self.last_displayed_data = None
         self.in_sleep_mode = False
-
-        # Historique des min/max pour les barres
         self.historical_min_max = {
             "temp": {"min": 0, "max": 40},
             "hum": {"min": 0, "max": 100},
             "press": {"min": 900, "max": 1100},
             "iaq": {"min": 0, "max": 500}
         }
+        self.clear()  # Utilise EPD_3IN7_1Gray_Clear()
 
     def set_backlight(self, percent):
-        """Définit la luminosité du rétroéclairage (0-100%)."""
-        duty = int(65535 * (percent / 100))
-        self.backlight.duty_u16(duty)
+        """L'ePaper n'a pas de rétroéclairage."""
+        pass
 
     def clear(self):
-        """Efface l'écran avec la couleur de fond."""
-        self.display.set_pen(COLORS["BG"])
-        self.display.clear()
+        """Efface l'écran (blanc) avec la méthode 1Gray_Clear()."""
+        self.display.image1Gray.fill(self.display.white)
+        self.display.EPD_3IN7_1Gray_init()  # Initialise en mode 1Gray
+        self.display.EPD_3IN7_1Gray_Clear()  # Efface l'écran
+        time.sleep(0.5)  # Délai pour le rafraîchissement
 
     def update(self):
-        """Met à jour l'affichage."""
-        self.display.update()
+        """Rafraîchit l'écran avec le buffer 1Gray."""
+        self.display.EPD_3IN7_1Gray_Display(self.display.buffer_1Gray)
+        time.sleep(3)  # ⏳ Délai de 3 secondes pour le rafraîchissement ePaper
 
     def draw_border(self):
-        """Dessine une bordure autour de l'écran."""
-        self.display.set_pen(COLORS["GRAY_DARK"])
-        self.display.rectangle(0, 0, self.WIDTH, self.HEIGHT)
-
-    def draw_separator(self, y):
-        """Dessine une ligne de séparation horizontale."""
-        self.display.set_pen(COLORS["GRAY_MEDIUM"])
-        self.display.line(10, y, self.WIDTH - 10, y)
+        """Dessine une bordure."""
+        self.display.image1Gray.rect(0, 0, self.WIDTH, self.HEIGHT, self.display.black)
 
     def draw_horizontal_bar(self, y, label, value, min_val, max_val, is_iaq=False, unit=""):
-        """
-        Dessine une barre de progression horizontale avec label et valeur.
-        """
+        """Dessine une barre de progression horizontale."""
         padding = LAYOUT["padding"]
         bar_height = LAYOUT["bar_height"]
 
         # Calculer la largeur de la barre
         if max_val > min_val:
-            bar_width = max(0, int((value - min_val) / (max_val - min_val) * (self.WIDTH - 2 * padding)))
+            max_width = self.WIDTH - 2 * padding
+            bar_width = max(0, min(max_width, int((value - min_val) / (max_val - min_val) * max_width)))
         else:
             bar_width = 0
 
-        # Couleur de la barre
-        if is_iaq:
-            bar_color = get_iaq_color(value)
-        else:
-            bar_color = BAR_COLORS.get(label.lower(), COLORS["TEXT"])
+        # Dessiner la barre de fond (blanche)
+        self.display.image1Gray.fill_rect(padding, y, self.WIDTH - 2 * padding, bar_height, self.display.white)
 
-        # Dessiner la barre de fond (grise)
-        self.display.set_pen(COLORS["GRAY_DARK"])
-        self.display.rectangle(padding, y, self.WIDTH - 2 * padding, bar_height)
+        # Dessiner la barre de progression (noire)
+        self.display.image1Gray.fill_rect(padding, y, bar_width, bar_height, self.display.black)
 
-        # Dessiner la barre de progression
-        self.display.set_pen(bar_color)
-        self.display.rectangle(padding, y, bar_width, bar_height)
+        # Afficher le label (noir)
+        self.display.image1Gray.text(label, padding, y + 10, self.display.black)
 
-        # Afficher le label
-        self.display.set_pen(COLORS["TEXT"])
-        label_text = f"{label}"
-        self.display.text(label_text, padding, y + 5, self.WIDTH, TEXT_SCALES["label"])
-
-        # Afficher la valeur
+        # Afficher la valeur (noir)
         if is_iaq:
             value_str = f"{int(value)}"
         else:
             value_str = f"{value:.1f}{unit}"
+        text_width = len(value_str) * 12
+        self.display.image1Gray.text(value_str, self.WIDTH - text_width - padding, y + 10, self.display.black)
 
-        text_width = self.display.measure_text(value_str, TEXT_SCALES["value"])
-        self.display.text(value_str, self.WIDTH - text_width - padding, y + 5, self.WIDTH, TEXT_SCALES["value"])
-
-        # Afficher les min/max en petit
-        self.display.set_pen(COLORS["GRAY_LIGHT"])
+        # Afficher les min/max (noir)
         range_str = f"{min_val:.0f}-{max_val:.0f}"
-        self.display.text(range_str, self.WIDTH - 60, y + 5, self.WIDTH, TEXT_SCALES["small"])
+        self.display.image1Gray.text(range_str, self.WIDTH - 100, y + 10, self.display.black)
 
-    def show_data(self, temp, hum, press, iaq, gas=None):
-        """
-        Affiche les données du capteur avec des barres de progression.
-        """
-        # Ne pas rafraîchir si les données n'ont pas changé
-        current_data = (temp, hum, press, iaq)
+    def show_data(self, temp, hum, press, iaq, gas=None, iaq_label=None, iaq_accuracy=None, iaq_source=None):
+        """Affiche les 4 données (Temp, Hum, Press, IAQ) avec des barres."""
+        current_data = (temp, hum, press, iaq, iaq_accuracy, iaq_source)
         if current_data == self.last_displayed_data:
             return
         self.last_displayed_data = current_data
-
-        # Mettre à jour les min/max historiques
         self.update_historical_values(temp, hum, press, iaq)
 
-        # Effacer l'écran
         self.clear()
-
-        # Dessiner la bordure
         self.draw_border()
 
         # Titre
-        self.display.set_pen(COLORS["TITLE"])
-        self.display.text("Station Météo", LAYOUT["margin_left"], 5, self.WIDTH, TEXT_SCALES["title"])
+        self.display.image1Gray.text("Station Meteo", LAYOUT["margin_left"], 10, self.display.black)
+        self.display.image1Gray.text("BME680 + ePaper", LAYOUT["margin_left"], 30, self.display.black)
+        if iaq_source:
+            self.display.image1Gray.text("IAQ {}".format(iaq_source), self.WIDTH - 90, 30, self.display.black)
 
-        # Afficher l'état du capteur
-        self.display.set_pen(COLORS["SUCCESS"])
-        self.display.text("✓ Capteur OK", self.WIDTH - 80, 5, self.WIDTH, TEXT_SCALES["small"])
+        # Positions Y pour les 4 barres
+        bar_y_positions = [70, 130, 190, 250]
 
-        # Position Y pour les barres
-        bar_y_positions = [30, 65, 100, 135 - LAYOUT["bar_height"] - 5]
-
-        # Dessiner les barres
+        # Barre Température
         self.draw_horizontal_bar(
             y=bar_y_positions[0],
-            label="Température",
+            label="Temperature",
             value=temp,
             min_val=self.historical_min_max["temp"]["min"],
             max_val=self.historical_min_max["temp"]["max"],
-            unit="°C"
+            unit="C"
         )
 
+        # Barre Humidité
         self.draw_horizontal_bar(
             y=bar_y_positions[1],
-            label="Humidité",
+            label="Humidite",
             value=hum,
             min_val=self.historical_min_max["hum"]["min"],
             max_val=self.historical_min_max["hum"]["max"],
             unit="%"
         )
 
+        # Barre Pression
         self.draw_horizontal_bar(
             y=bar_y_positions[2],
             label="Pression",
@@ -165,220 +128,112 @@ class DisplayManager:
             unit="hPa"
         )
 
+        # Barre IAQ
         self.draw_horizontal_bar(
             y=bar_y_positions[3],
-            label="IAQ",
+            label="IAQ {}".format(iaq_label or ""),
             value=iaq,
             min_val=self.historical_min_max["iaq"]["min"],
             max_val=self.historical_min_max["iaq"]["max"],
             is_iaq=True
         )
+        if iaq_accuracy is not None:
+            self.display.image1Gray.text("A{}".format(iaq_accuracy), self.WIDTH - 35, 260, self.display.black)
 
-        # Légende des boutons
-        self.show_legend()
-
-        # Mettre à jour l'affichage
         self.update()
 
     def update_historical_values(self, temp, hum, press, iaq):
-        """Met à jour les valeurs min/max historiques."""
+        """Met à jour les min/max historiques."""
         self.historical_min_max["temp"]["min"] = min(self.historical_min_max["temp"]["min"], temp)
         self.historical_min_max["temp"]["max"] = max(self.historical_min_max["temp"]["max"], temp)
-
         self.historical_min_max["hum"]["min"] = min(self.historical_min_max["hum"]["min"], hum)
         self.historical_min_max["hum"]["max"] = max(self.historical_min_max["hum"]["max"], hum)
-
         self.historical_min_max["press"]["min"] = min(self.historical_min_max["press"]["min"], press)
         self.historical_min_max["press"]["max"] = max(self.historical_min_max["press"]["max"], press)
-
         self.historical_min_max["iaq"]["min"] = min(self.historical_min_max["iaq"]["min"], iaq)
         self.historical_min_max["iaq"]["max"] = max(self.historical_min_max["iaq"]["max"], iaq)
 
-    def show_legend(self):
-        """Affiche la légende des boutons en bas de l'écran."""
-        self.display.set_pen(COLORS["GRAY_LIGHT"])
-        legend = "Y:Menu  X:Rafraîchir"
-        self.display.text(legend, LAYOUT["margin_left"], self.HEIGHT - 15, self.WIDTH, TEXT_SCALES["small"])
-
-    def show_message(self, message, color=None, duration=2.0):
-        """
-        Affiche un message temporaire à l'écran.
-        """
-        if color is None:
-            color = COLORS["TEXT"]
-
+    def show_message(self, message, color=None, duration=5.0):
+        """Affiche un message temporaire."""
         self.clear()
-
-        # Titre
-        self.display.set_pen(COLORS["TITLE"])
-        self.display.text("Message", LAYOUT["margin_left"], 5, self.WIDTH, TEXT_SCALES["title"])
-
-        # Message
-        self.display.set_pen(color)
         lines = message.split('\n')
-        y_pos = 30
-        for line in lines:
-            self.display.text(line, LAYOUT["margin_left"], y_pos, self.WIDTH, TEXT_SCALES["value"])
-            y_pos += 20
-
-        # Instruction pour revenir
-        self.display.set_pen(COLORS["GRAY_LIGHT"])
-        self.display.text("Appuyez sur Y", self.WIDTH // 2 - 40, self.HEIGHT - 15, self.WIDTH, TEXT_SCALES["small"])
-
+        for i, line in enumerate(lines):
+            self.display.image1Gray.text(line, 50, 100 + i * 30, self.display.black)
         self.update()
-
         if duration > 0:
-            import time
             time.sleep(duration)
 
-    def show_confirmation(self, message, confirm_text="Oui", cancel_text="Non"):
-        """Affiche un écran de confirmation."""
+    def show_confirmation(self, message):
+        """Affiche une demande de confirmation."""
         self.clear()
-
-        # Titre
-        self.display.set_pen(COLORS["WARNING"])
-        self.display.text("⚠ Confirmation", LAYOUT["margin_left"], 5, self.WIDTH, TEXT_SCALES["title"])
-
-        # Message
-        self.display.set_pen(COLORS["TEXT"])
-        self.display.text(message, LAYOUT["margin_left"], 30, self.WIDTH, TEXT_SCALES["value"])
-
-        # Boutons Oui/Non
-        self.display.set_pen(COLORS["BUTTON_A"])
-        self.display.text(f"A: {confirm_text}", 50, 70, self.WIDTH, TEXT_SCALES["value"])
-
-        self.display.set_pen(COLORS["BUTTON_B"])
-        self.display.text(f"B: {cancel_text}", 150, 70, self.WIDTH, TEXT_SCALES["value"])
-
-        self.update()
-
-    def show_stats(self, stats, n_days):
-        """Affiche les statistiques pour les derniers n_days."""
-        self.clear()
-
-        # Titre
-        self.display.set_pen(COLORS["TITLE"])
-        self.display.text(f"Stats ({n_days} jours)", LAYOUT["margin_left"], 5, self.WIDTH, TEXT_SCALES["title"])
-
-        # Afficher les stats
-        y_pos = 25
-        for key, values in stats.items():
-            if values['min'] is not None:
-                # Nom de la métrique
-                self.display.set_pen(COLORS["SUBTITLE"])
-                display_key = get_metric_display_name(key)
-                self.display.text(f"{display_key}:", LAYOUT["margin_left"], y_pos, self.WIDTH, TEXT_SCALES["label"])
-
-                # Valeurs
-                self.display.set_pen(COLORS["TEXT"])
-                unit = get_metric_unit(key)
-                stats_text = f"Min:{values['min']:.1f}{unit} Max:{values['max']:.1f}{unit} Moy:{values['avg']:.1f}{unit}"
-                self.display.text(stats_text, LAYOUT["margin_left"], y_pos + 15, self.WIDTH, TEXT_SCALES["small"])
-
-                y_pos += 40
-
-        # Instruction pour revenir
-        self.display.set_pen(COLORS["GRAY_LIGHT"])
-        self.display.text("Y pour revenir", self.WIDTH // 2 - 40, self.HEIGHT - 15, self.WIDTH, TEXT_SCALES["small"])
-
+        self.draw_border()
+        lines = message.split('\n')
+        y = 80
+        for line in lines:
+            self.display.image1Gray.text(line, 40, y, self.display.black)
+            y += 25
+        self.display.image1Gray.text("A: Oui", 80, 190, self.display.black)
+        self.display.image1Gray.text("B: Non", 260, 190, self.display.black)
         self.update()
 
     def show_splash_screen(self):
         """Affiche l'écran de démarrage."""
         self.clear()
-
-        # Logo / Titre
-        self.display.set_pen(COLORS["TITLE"])
-        self.display.text("Station Météo", 20, 40, self.WIDTH, TEXT_SCALES["title"])
-
-        self.display.set_pen(COLORS["SUBTITLE"])
-        self.display.text("BME680 + Pico", 40, 80, self.WIDTH, TEXT_SCALES["subtitle"])
-
-        self.display.set_pen(COLORS["GRAY_LIGHT"])
-        self.display.text("Initialisation...", 60, 110, self.WIDTH, TEXT_SCALES["small"])
-
+        self.display.image1Gray.text("Station Meteo", 150, 100, self.display.black)
+        self.display.image1Gray.text("BME680 + ePaper", 130, 140, self.display.black)
+        self.display.image1Gray.text("Initialisation...", 160, 180, self.display.black)
         self.update()
 
     def show_sleep_screen(self):
         """Affiche l'écran de veille."""
         self.clear()
-
-        self.display.set_pen(COLORS["GRAY_LIGHT"])
-        self.display.text("Mode veille...", 50, self.HEIGHT // 2 - 10, self.WIDTH, TEXT_SCALES["title"])
-        self.display.text("Bouton pour réveil", 30, self.HEIGHT // 2 + 20, self.WIDTH, TEXT_SCALES["small"])
-
+        self.display.image1Gray.text("Mode veille...", 180, 120, self.display.black)
+        self.display.image1Gray.text("Bouton pour reveil", 140, 160, self.display.black)
         self.update()
         self.in_sleep_mode = True
 
     def wake_up(self):
-        """Réveille l'écran du mode veille."""
+        """Réveille l'écran."""
         self.in_sleep_mode = False
-        self.set_backlight(100)
 
     def show_time_input_screen(self, field_values, current_field_index, FIELDS):
-        """Affiche l'écran de saisie de la date/heure."""
+        """Affiche l'écran de saisie de l'heure."""
         self.clear()
-
-        # Titre
-        self.display.set_pen(COLORS["TITLE"])
-        self.display.text("Configurer", LAYOUT["margin_left"], 5, self.WIDTH, TEXT_SCALES["title"])
-        self.display.text("date/heure", LAYOUT["margin_left"], 20, self.WIDTH, TEXT_SCALES["subtitle"])
-
-        # Champs
-        y_pos = 45
+        y = 40
         for i, field in enumerate(FIELDS):
-            if field == "Confirmer":
-                value = "OK"
-            else:
-                value = field_values[field]
-                if field != "Année":
-                    value = f"{value:02d}"
-
-            # Couleur du champ (jaune si sélectionné)
             if i == current_field_index:
-                color = COLORS["MENU_SELECTED"]
-            else:
-                color = COLORS["TEXT"]
-
-            self.display.set_pen(color)
-            self.display.text(f"{field}: {value}", LAYOUT["margin_left"], y_pos, self.WIDTH, TEXT_SCALES["value"])
-            y_pos += 25
-
-        # Légende
-        self.display.set_pen(COLORS["GRAY_LIGHT"])
-        self.display.text("A:+ B:- X:OK Y:Annul", LAYOUT["margin_left"], self.HEIGHT - 15, self.WIDTH, TEXT_SCALES["small"])
-
+                self.display.image1Gray.rect(30, y - 5, 200, 25, self.display.black)
+            self.display.image1Gray.text(f"{field}: {field_values.get(field, '')}", 40, y, self.display.black)
+            y += 30
         self.update()
 
     def show_menu(self, menu_items, current_index, title="Menu", space_used=0.0, line_count=0):
-        """Affiche le menu système."""
+        """Affiche un menu."""
         self.clear()
+        self.display.image1Gray.text(title, 20, 10, self.display.black)
+        self.display.image1Gray.text(f"Espace: {space_used:.0f}%", self.WIDTH - 120, 10, self.display.black)
+        self.display.image1Gray.text(f"Lignes: {line_count}", self.WIDTH - 120, 30, self.display.black)
 
-        # Titre
-        self.display.set_pen(COLORS["TITLE"])
-        self.display.text(title, LAYOUT["margin_left"], 5, self.WIDTH, TEXT_SCALES["title"])
-
-        # Infos système
-        self.display.set_pen(COLORS["GRAY_LIGHT"])
-        self.display.text(f"Espace: {space_used:.1f}%", LAYOUT["margin_left"], 25, self.WIDTH, TEXT_SCALES["small"])
-        self.display.text(f"Mesures: {line_count}", LAYOUT["margin_left"], 35, self.WIDTH, TEXT_SCALES["small"])
-
-        # Éléments du menu
-        y_pos = 55
+        y = 50
         for i, item in enumerate(menu_items):
-            if i >= current_index - 2 and i <= current_index + 2:
-                # Couleur de l'élément (jaune si sélectionné)
-                if i == current_index:
-                    color = COLORS["MENU_SELECTED"]
-                else:
-                    color = COLORS["MENU_UNSELECTED"]
+            if i == current_index:
+                self.display.image1Gray.rect(10, y - 5, 300, 25, self.display.black)
+                self.display.image1Gray.text("> " + item, 20, y, self.display.black)
+            else:
+                self.display.image1Gray.text(item, 30, y, self.display.black)
+            y += 30
+        self.update()
 
-                self.display.set_pen(color)
-                self.display.text(f"> {item}", LAYOUT["margin_left"], y_pos, self.WIDTH, TEXT_SCALES["value"])
-                y_pos += 25
-
-        # Légende
-        self.display.set_pen(COLORS["GRAY_LIGHT"])
-        self.display.text("X:Sel  Y:Retour", LAYOUT["margin_left"], self.HEIGHT - 15, self.WIDTH, TEXT_SCALES["small"])
-
+    def show_stats(self, stats, n_days):
+        """Affiche les statistiques."""
+        self.clear()
+        self.display.image1Gray.text(f"Stats ({n_days}j)", 20, 10, self.display.black)
+        y = 40
+        for metric, stat in stats.items():
+            if stat["min"] is not None:
+                self.display.image1Gray.text(
+                    f"{metric}: {stat['min']:.1f}-{stat['max']:.1f} (avg: {stat['avg']:.1f})",
+                    20, y, self.display.black
+                )
+                y += 30
         self.update()

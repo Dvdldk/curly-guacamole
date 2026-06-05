@@ -103,7 +103,8 @@ class StorageManager:
 
                 # Réécrire le fichier
                 with open(DATA_FILE, "w") as f:
-                    f.writelines(valid_lines)
+                    for valid_line in valid_lines:
+                        f.write(valid_line)
                 print("Fichier CSV réparé.")
                 return True
             except Exception as e:
@@ -127,7 +128,9 @@ class StorageManager:
                 # Copier les anciennes données si le fichier existe
                 try:
                     with open(DATA_FILE, "r") as old_f:
-                        f.write(old_f.read())
+                        old_lines = old_f.readlines()
+                        for old_line in old_lines[1:]:
+                            f.write(old_line)
                 except OSError:
                     pass
                 # Ajouter la nouvelle ligne
@@ -172,7 +175,8 @@ class StorageManager:
                     lines_to_keep = lines[-max_lines:]
                     with open(BACKUP_FILE, "w") as f_backup:
                         f_backup.write(CSV_HEADER)
-                        f_backup.writelines(lines_to_keep)
+                        for line_to_keep in lines_to_keep:
+                            f_backup.write(line_to_keep)
                     uos.remove(DATA_FILE)
                     uos.rename(BACKUP_FILE, DATA_FILE)
                     print(f"Nettoyage: {len(lines) - max_lines} lignes supprimées.")
@@ -250,7 +254,10 @@ class StorageManager:
                     try:
                         # Parser le timestamp
                         year, month, day = map(int, timestamp_str.split()[0].split('-'))
-                        hour, minute, second = map(int, timestamp_str.split()[1].split(':'))
+                        time_parts = list(map(int, timestamp_str.split()[1].split(':')))
+                        hour = time_parts[0]
+                        minute = time_parts[1]
+                        second = time_parts[2] if len(time_parts) > 2 else 0
                         line_time = time.mktime((year, month, day, hour, minute, second, 0, 0, 0))
                     except:
                         continue
