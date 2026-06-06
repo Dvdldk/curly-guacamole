@@ -28,12 +28,13 @@ WIDTH = 480
 HEIGHT = 280
 
 # --- Broches SPI pour l'ePaper ---
-SPI_SCK_PIN = 10   # GP10 (broche 14)
-SPI_MOSI_PIN = 11  # GP11 (broche 15)
-SPI_CS_PIN = 17    # GP17 (broche 22)
-SPI_DC_PIN = 16    # GP16 (broche 21)
-SPI_RST_PIN = 19   # GP19 (broche 25)
-SPI_BUSY_PIN = 18  # GP18 (broche 24)
+# Câblage actuel : GP11 = MOSI, CLK = GP10, CS = GP9, DC = GP8, RST = GP12, BUSY = GP13
+SPI_SCK_PIN = 10   # GP10 (CLK)
+SPI_MOSI_PIN = 11  # GP11 (MOSI)
+SPI_CS_PIN = 9     # GP9 (Chip Select)
+SPI_DC_PIN = 8     # GP8 (Data/Command)
+SPI_RST_PIN = 12   # GP12 (Reset)
+SPI_BUSY_PIN = 13  # GP13 (Busy)
 
 # --- Broches I2C pour le BME680 ---
 I2C_SDA_PIN = 0    # GP0 (broche 1)
@@ -41,10 +42,10 @@ I2C_SCL_PIN = 1    # GP1 (broche 2)
 
 # --- Broches des boutons ---
 BUTTON_PINS = {
-    "A": 12,  # GP12 (broche 16)
-    "B": 13,  # GP13 (broche 17)
-    "X": 14,  # GP14 (broche 18)
-    "Y": 15   # GP15 (broche 19)
+    "A": 14,  # GP14 (broche 18)
+    "B": 15,  # GP15 (broche 19)
+    "X": 16,  # GP16 (broche 21)
+    "Y": 17   # GP17 (broche 22)
 }
 
 # --- Plages des capteurs ---

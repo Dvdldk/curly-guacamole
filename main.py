@@ -1,4 +1,10 @@
+# main.py - Station Météo BME680 + ePaper 3.7"
 # =============================================
+=======
+# =============================================
+# main.py - Station Météo BME680 + ePaper 3.7"
+# Câblage ePaper : GP11 = MOSI, CLK = GP10, CS = GP9, DC = GP8, RST = GP12, BUSY = GP13
+# ==========================================================================================
 # main.py - Station Météo BME680 + ePaper 3.7"
 # =============================================
 from machine import Pin, RTC

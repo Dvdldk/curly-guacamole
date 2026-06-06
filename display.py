@@ -1,4 +1,10 @@
+# display.py - Gestion de l'affichage pour ePaper 3.7" (Pico_ePaper_3_7.py)
 # =============================================
+=======
+# =============================================
+# display.py - Gestion de l'affichage pour ePaper 3.7" (Pico_ePaper_3_7.py)
+# Câblage ePaper : GP11 = MOSI, CLK = GP10, CS = GP9, DC = GP8, RST = GP12, BUSY = GP13
+# ==========================================================================================
 # display.py - Gestion de l'affichage pour ePaper 3.7" (Pico_ePaper_3_7.py)
 # =============================================
 from Pico_ePaper_3_7 import EPD_3in7

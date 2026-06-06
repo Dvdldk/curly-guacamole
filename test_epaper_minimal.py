@@ -1,7 +1,10 @@
+# Test minimal pour l'ePaper 3.7" avec le câblage suivant :
+# GP11 = MOSI, CLK = GP10, CS = GP9, DC = GP8, RST = GP12, BUSY = GP13
 from Pico_ePaper_3_7 import EPD_3in7
 import time
 
 print("1. Début du test ePaper...")
+print("Câblage actuel : GP11 = MOSI, CLK = GP10, CS = GP9, DC = GP8, RST = GP12, BUSY = GP13")
 try:
     epd = EPD_3in7()
     print("2. Initialisation OK")
