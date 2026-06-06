@@ -36,12 +36,13 @@ EPD_WIDTH       = 280
 EPD_HEIGHT      = 480
 
 # Broches pour Raspberry Pi Pico (à adapter selon votre câblage)
-RST_PIN         = 19   # GP19 (broche 25)
-DC_PIN          = 16   # GP16 (broche 21)
-CS_PIN          = 17   # GP17 (broche 22)
-BUSY_PIN        = 18   # GP18 (broche 24)
-SCK_PIN         = 10   # GP10 (broche 14)
-MOSI_PIN        = 11   # GP11 (broche 15)
+# Câblage actuel : GP11 = MOSI, CLK = GP10, CS = GP9, DC = GP8, RST = GP12, BUSY = GP13
+RST_PIN         = 12   # GP12 (Reset)
+DC_PIN          = 8    # GP8 (Data/Command)
+CS_PIN          = 9    # GP9 (Chip Select)
+BUSY_PIN        = 13   # GP13 (Busy)
+SCK_PIN         = 10   # GP10 (Clock)
+MOSI_PIN        = 11   # GP11 (Master Out Slave In)
 
 EPD_3IN7_lut_4Gray_GC =[
 0x2A,0x06,0x15,0x00,0x00,0x00,0x00,0x00,0x00,0x00,#1
@@ -175,7 +176,7 @@ class EPD_3in7:
             self.delay_ms(10)
             timeout -= 1
         if timeout <= 0:
-            print("⚠️ Timeout: e-Paper toujours busy ! Vérifiez le câblage GP18.")
+            print("⚠️ Timeout: e-Paper toujours busy ! Vérifiez le câblage GP13.")
         else:
             print("e-Paper busy release")
         self.delay_ms(200)  # Délai après libération
